@@ -1,0 +1,1679 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>小小魔法師：星光咒語大冒險</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;700;900&display=swap" rel="stylesheet">
+    <style>
+        * {
+            box-sizing: border-box;
+            -webkit-tap-highlight-color: transparent;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+        html, body {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background-color: #070b19;
+            font-family: 'Noto Sans TC', sans-serif;
+            color: #fef3c7;
+        }
+        #game-container {
+            position: relative;
+            width: 100vw;
+            height: 100vh;
+            overflow: hidden;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+            touch-action: none;
+        }
+        /* 魔法按鈕樣式 */
+        .magic-btn {
+            background: linear-gradient(135deg, #f59e0b 0%, #d97706 50%, #b45309 100%);
+            border: 2px solid #fde68a;
+            box-shadow: 0 0 20px rgba(245, 158, 11, 0.5), inset 0 2px 4px rgba(255, 255, 255, 0.4);
+            transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+            text-shadow: 0 2px 4px rgba(0, 0, 0, 0.5);
+        }
+        .magic-btn:hover {
+            transform: translateY(-2px) scale(1.03);
+            box-shadow: 0 0 28px rgba(251, 191, 36, 0.8), inset 0 2px 6px rgba(255, 255, 255, 0.6);
+        }
+        .magic-btn:active {
+            transform: translateY(1px) scale(0.98);
+        }
+        .hud-glass {
+            background: rgba(15, 23, 42, 0.72);
+            backdrop-filter: blur(8px);
+            -webkit-backdrop-filter: blur(8px);
+            border: 1px solid rgba(251, 191, 36, 0.35);
+            box-shadow: 0 4px 16px rgba(0, 0, 0, 0.4);
+        }
+        .hud-btn {
+            background: rgba(30, 41, 59, 0.85);
+            border: 1px solid rgba(251, 191, 36, 0.45);
+            transition: all 0.15s ease;
+        }
+        .hud-btn:hover {
+            background: rgba(51, 65, 85, 0.95);
+            border-color: #fde68a;
+        }
+        .hud-btn.active {
+            background: linear-gradient(135deg, rgba(245, 158, 11, 0.35), rgba(180, 83, 9, 0.55));
+            border-color: #fbbf24;
+            box-shadow: 0 0 10px rgba(251, 191, 36, 0.4);
+        }
+        .title-glow {
+            text-shadow: 0 0 15px rgba(251, 191, 36, 0.8), 0 4px 10px rgba(0, 0, 0, 0.9);
+        }
+        @keyframes floatSlow {
+            0%, 100% { transform: translateY(0px); }
+            50% { transform: translateY(-8px); }
+        }
+        .animate-float {
+            animation: floatSlow 3s ease-in-out infinite;
+        }
+        @keyframes pulseGold {
+            0%, 100% { box-shadow: 0 0 18px rgba(251, 191, 36, 0.45); }
+            50% { box-shadow: 0 0 32px rgba(251, 191, 36, 0.85); }
+        }
+        .portal-preview {
+            animation: pulseGold 2.5s ease-in-out infinite;
+        }
+    </style>
+</head>
+<body>
+    <div id="game-container">
+        <!-- 主遊戲畫布 -->
+        <canvas id="gameCanvas"></canvas>
+
+        <!-- 頂部 HUD 介面 -->
+        <div id="hud" class="hidden absolute top-0 left-0 right-0 p-2 sm:p-4 pointer-events-none z-20 flex flex-col gap-2">
+            <div class="flex flex-wrap items-center justify-between gap-2 max-w-5xl w-full mx-auto">
+                <!-- 左側：分數、最高分、關卡 -->
+                <div class="hud-glass rounded-2xl px-3 py-1.5 sm:px-4 sm:py-2 flex items-center gap-3 sm:gap-5 pointer-events-auto">
+                    <div class="flex flex-col">
+                        <span class="text-[10px] sm:text-xs text-amber-300/80 font-bold tracking-wider">分數</span>
+                        <span id="scoreDisplay" class="text-lg sm:text-2xl font-black text-amber-100 leading-none">0</span>
+                    </div>
+                    <div class="w-px h-7 bg-amber-400/25"></div>
+                    <div class="flex flex-col">
+                        <span class="text-[10px] sm:text-xs text-amber-300/80 font-bold tracking-wider">最高分</span>
+                        <span id="bestScoreDisplay" class="text-sm sm:text-lg font-bold text-amber-300 leading-none">0</span>
+                    </div>
+                    <div class="w-px h-7 bg-amber-400/25"></div>
+                    <div class="flex flex-col items-center">
+                        <span class="text-[10px] sm:text-xs text-amber-300/80 font-bold tracking-wider">關卡</span>
+                        <span id="levelDisplay" class="text-sm sm:text-lg font-black text-sky-300 leading-none">Lv.1</span>
+                    </div>
+                    <div id="comboBadge" class="hidden flex-col items-center pl-1">
+                        <span class="text-[10px] sm:text-xs text-yellow-300 font-bold">連擊</span>
+                        <span id="comboDisplay" class="text-sm sm:text-lg font-black text-yellow-400 leading-none">x2</span>
+                    </div>
+                </div>
+
+                <!-- 右側：生命值與功能按鈕 -->
+                <div class="flex items-center gap-1.5 sm:gap-2 pointer-events-auto">
+                    <!-- 生命值 -->
+                    <div id="heartsDisplay" class="hud-glass rounded-2xl px-2.5 py-1.5 sm:px-3.5 sm:py-2 flex items-center gap-1 text-base sm:text-xl" title="生命值">
+                        <span>❤️</span><span>❤️</span><span>❤️</span>
+                    </div>
+                    <!-- 自動施法開關 -->
+                    <button id="autoCastBtn" class="hud-btn active rounded-xl px-2.5 py-1.5 sm:px-3 sm:py-2 text-xs sm:text-sm font-bold text-amber-100 flex items-center gap-1" title="切換自動施法">
+                        <span>✨</span><span class="hidden sm:inline">自動施法</span><span id="autoCastStatus" class="text-amber-300">開</span>
+                    </button>
+                    <!-- 音效開關 -->
+                    <button id="muteBtn" class="hud-btn rounded-xl p-1.5 sm:p-2 text-base sm:text-lg text-amber-100" title="靜音/開啟音效">
+                        🔊
+                    </button>
+                    <!-- 更換主角照片按鈕 -->
+                    <button id="hudUploadBtn" class="hud-btn rounded-xl p-1.5 sm:p-2 text-base sm:text-lg text-amber-100" title="更換主角照片">
+                        📷
+                    </button>
+                    <!-- 暫停按鈕 -->
+                    <button id="pauseBtn" class="hud-btn rounded-xl p-1.5 sm:p-2 text-base sm:text-lg text-amber-100" title="暫停遊戲">
+                        ⏸️
+                    </button>
+                </div>
+            </div>
+
+            <!-- 強化狀態條（星光連發） -->
+            <div id="powerupBarContainer" class="hidden max-w-xs w-full mx-auto hud-glass rounded-full px-3 py-1 flex items-center gap-2">
+                <span class="text-xs font-bold text-yellow-300 whitespace-nowrap">🌟 星光連發</span>
+                <div class="flex-1 h-2 bg-slate-800 rounded-full overflow-hidden">
+                    <div id="powerupBarFill" class="h-full bg-gradient-to-r from-amber-400 via-yellow-300 to-amber-500 w-full transition-all duration-75"></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 開始畫面覆蓋層 -->
+        <div id="startScreen" class="absolute inset-0 z-30 flex items-center justify-center p-4 bg-slate-950/75 backdrop-blur-sm">
+            <!-- 隱藏的照片上傳輸入框 -->
+            <input type="file" id="heroPhotoInput" accept="image/*" class="hidden">
+
+            <div class="hud-glass rounded-3xl p-5 sm:p-8 max-w-md w-full text-center flex flex-col items-center gap-3.5 border-amber-400/50">
+                <div class="relative animate-float">
+                    <div id="previewAvatarWrap" class="w-28 h-28 sm:w-36 sm:h-36 rounded-full bg-gradient-to-b from-indigo-900/90 to-slate-900/90 border-2 border-amber-300/80 flex items-center justify-center overflow-hidden portal-preview p-1 cursor-pointer transition-transform hover:scale-105" title="點擊或拖曳照片來更換主角">
+                        <canvas id="previewCanvas" width="140" height="140" class="w-full h-full object-contain"></canvas>
+                    </div>
+                    <span class="absolute -top-1 -right-1 text-2xl pointer-events-none">✨</span>
+                    <span class="absolute bottom-1 -left-2 text-xl pointer-events-none">🪄</span>
+                </div>
+
+                <!-- 載入專屬照片按鈕與狀態提示 -->
+                <div class="flex flex-col items-center gap-1.5 w-full">
+                    <button id="uploadHeroBtn" type="button" class="hud-btn active px-4 py-2 rounded-xl text-xs sm:text-sm font-bold text-amber-100 flex items-center justify-center gap-1.5 cursor-pointer hover:scale-105 transition-transform">
+                        <span>📷</span>
+                        <span>選擇你的小小魔法師照片（或直接拖曳到此）</span>
+                    </button>
+                    <p id="heroStatusText" class="text-[11px] sm:text-xs text-amber-300/90">
+                        💡 線上預覽請點上方按鈕選取照片，系統會自動去背！
+                    </p>
+                </div>
+
+                <div>
+                    <p class="text-xs sm:text-sm font-bold tracking-widest text-amber-300 uppercase mb-1">魔法學院夜間試煉</p>
+                    <h1 class="text-2xl sm:text-3xl font-black text-amber-100 title-glow leading-tight">
+                        小小魔法師<br><span class="text-amber-400 text-xl sm:text-2xl">星光咒語大冒險</span>
+                    </h1>
+                </div>
+
+                <!-- 遊戲說明 -->
+                <div class="w-full bg-slate-900/70 rounded-2xl p-3.5 text-left text-xs sm:text-sm text-slate-200 space-y-2 border border-amber-500/20">
+                    <div class="flex items-start gap-2">
+                        <span class="text-base">🪄</span>
+                        <span><strong>操作方式：</strong>滑鼠移動、手指拖曳或方向鍵 / A・D 移動；點擊畫面、按空白鍵或開啟「自動施法」發射星光咒語。</span>
+                    </div>
+                    <div class="flex items-start gap-2">
+                        <span class="text-base">👻</span>
+                        <span><strong>驅散搗蛋鬼：</strong>擊退調皮小幽靈與暗黑烏雲 (+20分)，小心別被撞到！</span>
+                    </div>
+                    <div class="flex items-start gap-2">
+                        <span class="text-base">⭐</span>
+                        <span><strong>收集魔力：</strong>接住或射擊魔法金星 (+10分) 累積連擊；捕捉送信貓頭鷹 (+50分) 觸發 6 秒<strong>「星光連發」</strong>！</span>
+                    </div>
+                    <div class="flex items-start gap-2">
+                        <span class="text-base">🧪</span>
+                        <span><strong>愛心藥水：</strong>稀有掉落，可恢復 1 顆失去的生命值。</span>
+                    </div>
+                </div>
+
+                <button id="startBtn" class="magic-btn w-full py-3.5 rounded-2xl text-lg sm:text-xl font-black text-white tracking-wider cursor-pointer">
+                    ✨ 開始冒險 ✨
+                </button>
+            </div>
+        </div>
+
+        <!-- 暫停畫面覆蓋層 -->
+        <div id="pauseScreen" class="hidden absolute inset-0 z-30 flex items-center justify-center p-4 bg-slate-950/70 backdrop-blur-sm">
+            <div class="hud-glass rounded-3xl p-6 sm:p-8 max-w-xs w-full text-center flex flex-col items-center gap-5 border-amber-400/50">
+                <div class="text-4xl">🌙</div>
+                <h2 class="text-2xl font-black text-amber-200 title-glow">魔法暫停中</h2>
+                <div class="flex flex-col gap-3 w-full">
+                    <button id="resumeBtn" class="magic-btn w-full py-3 rounded-2xl text-lg font-black text-white cursor-pointer">
+                        繼續冒險
+                    </button>
+                    <button id="restartFromPauseBtn" class="hud-btn w-full py-2.5 rounded-2xl text-base font-bold text-amber-200 cursor-pointer">
+                        重新開始
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- 遊戲結束覆蓋層 -->
+        <div id="gameOverScreen" class="hidden absolute inset-0 z-30 flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-sm">
+            <div class="hud-glass rounded-3xl p-6 sm:p-8 max-w-sm w-full text-center flex flex-col items-center gap-4 border-amber-400/50">
+                <div class="text-4xl">🌠</div>
+                <h2 class="text-2xl sm:text-3xl font-black text-amber-200 title-glow">試煉結束！</h2>
+                <p id="gameOverQuote" class="text-sm text-amber-100/80">小小魔法師表現得太棒了！</p>
+
+                <div class="w-full grid grid-cols-2 gap-3 my-1">
+                    <div class="bg-slate-900/80 rounded-2xl p-3 border border-amber-500/25">
+                        <div class="text-xs text-amber-300/80 font-bold mb-1">本次分數</div>
+                        <div id="finalScoreDisplay" class="text-2xl sm:text-3xl font-black text-white">0</div>
+                    </div>
+                    <div class="bg-slate-900/80 rounded-2xl p-3 border border-amber-500/25">
+                        <div class="text-xs text-amber-300/80 font-bold mb-1">最高紀錄</div>
+                        <div id="finalBestDisplay" class="text-2xl sm:text-3xl font-black text-amber-400">0</div>
+                    </div>
+                </div>
+
+                <div id="newRecordBadge" class="hidden px-3 py-1 rounded-full bg-amber-500/25 border border-amber-400 text-amber-300 text-xs font-bold">
+                    🎉 刷新最高分紀錄！
+                </div>
+
+                <button id="restartBtn" class="magic-btn w-full py-3.5 rounded-2xl text-lg sm:text-xl font-black text-white tracking-wider cursor-pointer mt-1">
+                    🪄 再玩一次
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // =========================================================================
+        // 2. 主角圖片載入與自動邊緣去背（含本地檔案上傳與自動記憶功能）
+        // =========================================================================
+        const WIZARD_IMG_CANDIDATES = [
+            './hero.png',
+            './hero.jpg',
+            './Gemini_Generated_Image_2zdefh2zdefh2zde.png',
+            './watermarked_img_1227207172216267701.png'
+        ];
+        const HERO_STORAGE_KEY = 'young_wizard_custom_hero_v1';
+
+        const wizardSprite = {
+            ready: false,
+            cutoutCanvas: null,   // 去背成功後的離屏畫布
+            rawImg: null,         // 原始圖片（若去背失敗則用於圓形魔法光環備援）
+            useFallbackPortal: false,
+            aspectRatio: 1
+        };
+
+        function updateHeroStatus(isLoaded, message) {
+            const statusEl = document.getElementById('heroStatusText');
+            const btnEl = document.getElementById('uploadHeroBtn');
+            if (isLoaded && btnEl && btnEl.parentElement) {
+                // 成功載入專屬主角後隱藏上傳提示區，讓家人打開即玩（點擊頭像或遊戲內📷仍可更換）
+                btnEl.parentElement.classList.add('hidden');
+                return;
+            }
+            if (btnEl && btnEl.parentElement) {
+                btnEl.parentElement.classList.remove('hidden');
+            }
+            if (statusEl) {
+                statusEl.textContent = message;
+                statusEl.className = 'text-[11px] sm:text-xs text-amber-300/90';
+            }
+        }
+
+        /**
+         * 使用廣度優先搜尋 (BFS) 從圖片四邊向外擴散，將接近純白的背景像素去背並柔化邊緣
+         */
+        function processWizardImage(img, saveToStorage = false) {
+            try {
+                const maxDim = 420;
+                let w = img.naturalWidth || img.width;
+                let h = img.naturalHeight || img.height;
+                if (w > maxDim || h > maxDim) {
+                    const scale = maxDim / Math.max(w, h);
+                    w = Math.round(w * scale);
+                    h = Math.round(h * scale);
+                }
+
+                const off = document.createElement('canvas');
+                off.width = w;
+                off.height = h;
+                const octx = off.getContext('2d', { willReadFrequently: true });
+                octx.drawImage(img, 0, 0, w, h);
+
+                // 若跨網域 (CORS) 限制，getImageData 會拋出 SecurityError，由 catch 接手備援
+                const imgData = octx.getImageData(0, 0, w, h);
+                const data = imgData.data;
+                const visited = new Uint8Array(w * h);
+                const isBg = new Uint8Array(w * h);
+
+                const isNearWhite = (idx) => {
+                    const r = data[idx], g = data[idx + 1], b = data[idx + 2], a = data[idx + 3];
+                    if (a < 20) return true;
+                    return r > 235 && g > 235 && b > 235;
+                };
+
+                const queue = new Int32Array(w * h);
+                let head = 0, tail = 0;
+
+                const enqueue = (x, y) => {
+                    const pos = y * w + x;
+                    if (!visited[pos] && isNearWhite(pos * 4)) {
+                        visited[pos] = 1;
+                        isBg[pos] = 1;
+                        queue[tail++] = pos;
+                    }
+                };
+
+                // 從四條邊界開始 Flood-fill
+                for (let x = 0; x < w; x++) {
+                    enqueue(x, 0);
+                    enqueue(x, h - 1);
+                }
+                for (let y = 0; y < h; y++) {
+                    enqueue(0, y);
+                    enqueue(w - 1, y);
+                }
+
+                while (head < tail) {
+                    const pos = queue[head++];
+                    const x = pos % w;
+                    const y = (pos - x) / w;
+                    if (x > 0) enqueue(x - 1, y);
+                    if (x < w - 1) enqueue(x + 1, y);
+                    if (y > 0) enqueue(x, y - 1);
+                    if (y < h - 1) enqueue(x, y + 1);
+                }
+
+                // 清除背景像素並記錄有效內容邊界 (Trim)
+                let minX = w, minY = h, maxX = 0, maxY = 0;
+                for (let y = 0; y < h; y++) {
+                    for (let x = 0; x < w; x++) {
+                        const pos = y * w + x;
+                        const idx = pos * 4;
+                        if (isBg[pos]) {
+                            data[idx + 3] = 0;
+                        } else {
+                            // 柔化與背景相鄰的淺色邊緣像素（減少白邊）
+                            let adjBg = false;
+                            if (x > 0 && isBg[pos - 1]) adjBg = true;
+                            else if (x < w - 1 && isBg[pos + 1]) adjBg = true;
+                            else if (y > 0 && isBg[pos - w]) adjBg = true;
+                            else if (y < h - 1 && isBg[pos + w]) adjBg = true;
+
+                            if (adjBg) {
+                                const brightness = (data[idx] + data[idx + 1] + data[idx + 2]) / 3;
+                                if (brightness > 200) {
+                                    data[idx + 3] = Math.round(data[idx + 3] * 0.35);
+                                } else if (brightness > 165) {
+                                    data[idx + 3] = Math.round(data[idx + 3] * 0.7);
+                                }
+                            }
+                            if (data[idx + 3] > 20) {
+                                if (x < minX) minX = x;
+                                if (x > maxX) maxX = x;
+                                if (y < minY) minY = y;
+                                if (y > maxY) maxY = y;
+                            }
+                        }
+                    }
+                }
+
+                octx.putImageData(imgData, 0, 0);
+
+                // 裁切多餘透明空白區域，讓主角比例更緊湊美觀
+                const cropW = Math.max(1, maxX - minX + 1);
+                const cropH = Math.max(1, maxY - minY + 1);
+                const trimmed = document.createElement('canvas');
+                trimmed.width = cropW;
+                trimmed.height = cropH;
+                trimmed.getContext('2d').drawImage(off, minX, minY, cropW, cropH, 0, 0, cropW, cropH);
+
+                wizardSprite.cutoutCanvas = trimmed;
+                wizardSprite.aspectRatio = cropW / cropH;
+                wizardSprite.useFallbackPortal = false;
+                wizardSprite.ready = true;
+                updateHeroStatus(true, '✅ 已套用你的小小魔法師照片！（自動去背完成）');
+
+                // 將去背結果儲存在瀏覽器中，下次打開直接套用
+                if (saveToStorage) {
+                    try {
+                        const dataUrl = trimmed.toDataURL('image/png');
+                        localStorage.setItem(HERO_STORAGE_KEY, dataUrl);
+                    } catch (storageErr) {
+                        // 忽略超出容量等限制
+                    }
+                }
+            } catch (err) {
+                // CORS 備援：改用金色圓形魔法傳送門徽章顯示主角
+                wizardSprite.rawImg = img;
+                wizardSprite.useFallbackPortal = true;
+                wizardSprite.aspectRatio = 1;
+                wizardSprite.ready = true;
+                updateHeroStatus(true, '✅ 已套用你的小小魔法師照片！');
+            }
+            renderStartPreview();
+        }
+
+        /**
+         * 處理使用者選取或拖曳進來的照片檔案
+         */
+        function handleHeroFile(file) {
+            if (!file || !file.type.startsWith('image/')) return;
+            const objectUrl = URL.createObjectURL(file);
+            const img = new Image();
+            img.onload = () => {
+                processWizardImage(img, true);
+                URL.revokeObjectURL(objectUrl);
+            };
+            img.onerror = () => {
+                URL.revokeObjectURL(objectUrl);
+                updateHeroStatus(false, '⚠️ 圖片讀取失敗，請換一張照片試試看');
+            };
+            img.src = objectUrl;
+        }
+
+        function loadWizardAsset() {
+            // 1. 優先讀取使用者先前載入過並記憶的照片
+            try {
+                const savedDataUrl = localStorage.getItem(HERO_STORAGE_KEY);
+                if (savedDataUrl) {
+                    const savedImg = new Image();
+                    savedImg.onload = () => {
+                        const c = document.createElement('canvas');
+                        c.width = savedImg.width;
+                        c.height = savedImg.height;
+                        c.getContext('2d').drawImage(savedImg, 0, 0);
+                        wizardSprite.cutoutCanvas = c;
+                        wizardSprite.aspectRatio = c.width / c.height;
+                        wizardSprite.useFallbackPortal = false;
+                        wizardSprite.ready = true;
+                        updateHeroStatus(true, '✅ 已自動載入你記憶的小小魔法師照片！');
+                        renderStartPreview();
+                    };
+                    savedImg.src = savedDataUrl;
+                    return;
+                }
+            } catch (e) {
+                // 忽略 localStorage 存取錯誤
+            }
+
+            // 2. 依序嘗試讀取同資料夾內的指定圖片檔名
+            let idx = 0;
+            const tryNextCandidate = () => {
+                if (idx >= WIZARD_IMG_CANDIDATES.length) {
+                    wizardSprite.ready = false;
+                    updateHeroStatus(false, '💡 線上預覽請點上方按鈕選取照片，系統會自動去背！');
+                    renderStartPreview();
+                    return;
+                }
+                const src = WIZARD_IMG_CANDIDATES[idx++];
+                const img = new Image();
+                img.crossOrigin = 'anonymous';
+                img.onload = () => processWizardImage(img, false);
+                img.onerror = () => {
+                    const fallbackImg = new Image();
+                    fallbackImg.onload = () => {
+                        wizardSprite.rawImg = fallbackImg;
+                        wizardSprite.useFallbackPortal = true;
+                        wizardSprite.aspectRatio = 1;
+                        wizardSprite.ready = true;
+                        updateHeroStatus(true, '✅ 已載入小小魔法師照片！');
+                        renderStartPreview();
+                    };
+                    fallbackImg.onerror = tryNextCandidate;
+                    fallbackImg.src = src;
+                };
+                img.src = src;
+            };
+            tryNextCandidate();
+        }
+
+        // =========================================================================
+        // 1. 魔法音效系統 (Web Audio API，無須外部音檔)
+        // =========================================================================
+        class MagicAudio {
+            constructor() {
+                this.ctx = null;
+                this.muted = false;
+            }
+            init() {
+                if (!this.ctx) {
+                    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                    if (AudioCtx) this.ctx = new AudioCtx();
+                }
+                if (this.ctx && this.ctx.state === 'suspended') {
+                    this.ctx.resume();
+                }
+            }
+            toggleMute() {
+                this.muted = !this.muted;
+                return this.muted;
+            }
+            // 發射星光咒語
+            playShoot(isTriple = false) {
+                if (this.muted || !this.ctx) return;
+                const now = this.ctx.currentTime;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = isTriple ? 'triangle' : 'sine';
+                osc.frequency.setValueAtTime(isTriple ? 920 : 780, now);
+                osc.frequency.exponentialRampToValueAtTime(1450, now + 0.08);
+                gain.gain.setValueAtTime(0.08, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.1);
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start(now);
+                osc.stop(now + 0.11);
+            }
+            // 收集魔法金星
+            playStar(combo = 1) {
+                if (this.muted || !this.ctx) return;
+                const now = this.ctx.currentTime;
+                const baseFreq = Math.min(1200, 660 + combo * 35);
+                [baseFreq, baseFreq * 1.25].forEach((freq, idx) => {
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(freq, now + idx * 0.05);
+                    gain.gain.setValueAtTime(0.11, now + idx * 0.05);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.05 + 0.18);
+                    osc.connect(gain);
+                    gain.connect(this.ctx.destination);
+                    osc.start(now + idx * 0.05);
+                    osc.stop(now + idx * 0.05 + 0.2);
+                });
+            }
+            // 驅散幽靈/烏雲
+            playPoof() {
+                if (this.muted || !this.ctx) return;
+                const now = this.ctx.currentTime;
+                // 柔和爆裂音
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'triangle';
+                osc.frequency.setValueAtTime(420, now);
+                osc.frequency.exponentialRampToValueAtTime(140, now + 0.14);
+                gain.gain.setValueAtTime(0.12, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.15);
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start(now);
+                osc.stop(now + 0.16);
+            }
+            // 貓頭鷹強化音效（星光連發）
+            playPowerUp() {
+                if (this.muted || !this.ctx) return;
+                const now = this.ctx.currentTime;
+                const notes = [523.25, 659.25, 783.99, 1046.5];
+                notes.forEach((freq, i) => {
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+                    osc.type = 'triangle';
+                    osc.frequency.setValueAtTime(freq, now + i * 0.07);
+                    gain.gain.setValueAtTime(0.13, now + i * 0.07);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.07 + 0.25);
+                    osc.connect(gain);
+                    gain.connect(this.ctx.destination);
+                    osc.start(now + i * 0.07);
+                    osc.stop(now + i * 0.07 + 0.26);
+                });
+            }
+            // 恢復生命值
+            playHeal() {
+                if (this.muted || !this.ctx) return;
+                const now = this.ctx.currentTime;
+                [440, 554.37, 659.25].forEach((freq, i) => {
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(freq, now + i * 0.08);
+                    gain.gain.setValueAtTime(0.12, now + i * 0.08);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.08 + 0.24);
+                    osc.connect(gain);
+                    gain.connect(this.ctx.destination);
+                    osc.start(now + i * 0.08);
+                    osc.stop(now + i * 0.08 + 0.25);
+                });
+            }
+            // 受傷音效
+            playHurt() {
+                if (this.muted || !this.ctx) return;
+                const now = this.ctx.currentTime;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'sawtooth';
+                osc.frequency.setValueAtTime(190, now);
+                osc.frequency.exponentialRampToValueAtTime(65, now + 0.25);
+                gain.gain.setValueAtTime(0.15, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.26);
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start(now);
+                osc.stop(now + 0.28);
+            }
+        }
+
+        const audio = new MagicAudio();
+
+        /**
+         * 繪製主角（同時供主遊戲與開始畫面預覽使用）
+         */
+        function drawWizardSprite(ctx, x, y, size, time, castGlow = 0) {
+            ctx.save();
+            const bob = Math.sin(time * 0.004) * (size * 0.04);
+            const drawY = y + bob;
+
+            // 背後金色魔法光暈
+            const auraRadius = size * (0.62 + castGlow * 0.18);
+            const grad = ctx.createRadialGradient(x, drawY, size * 0.1, x, drawY, auraRadius);
+            grad.addColorStop(0, `rgba(253, 224, 71, ${0.38 + castGlow * 0.35})`);
+            grad.addColorStop(0.6, `rgba(245, 158, 11, ${0.15 + castGlow * 0.18})`);
+            grad.addColorStop(1, 'rgba(245, 158, 11, 0)');
+            ctx.fillStyle = grad;
+            ctx.beginPath();
+            ctx.arc(x, drawY, auraRadius, 0, Math.PI * 2);
+            ctx.fill();
+
+            if (wizardSprite.ready && !wizardSprite.useFallbackPortal && wizardSprite.cutoutCanvas) {
+                // 使用自動去背後的去背主角畫布
+                let drawW = size;
+                let drawH = size;
+                if (wizardSprite.aspectRatio >= 1) {
+                    drawH = size / wizardSprite.aspectRatio;
+                } else {
+                    drawW = size * wizardSprite.aspectRatio;
+                }
+                ctx.shadowColor = 'rgba(251, 191, 36, 0.65)';
+                ctx.shadowBlur = 14 + castGlow * 14;
+                ctx.drawImage(
+                    wizardSprite.cutoutCanvas,
+                    x - drawW / 2,
+                    drawY - drawH / 2,
+                    drawW,
+                    drawH
+                );
+            } else if (wizardSprite.ready && wizardSprite.useFallbackPortal && wizardSprite.rawImg) {
+                // 備援：金色魔法光環圓形頭像
+                const r = size * 0.45;
+                ctx.save();
+                ctx.beginPath();
+                ctx.arc(x, drawY, r, 0, Math.PI * 2);
+                ctx.closePath();
+                ctx.clip();
+                const img = wizardSprite.rawImg;
+                const scale = Math.max((r * 2) / img.width, (r * 2) / img.height);
+                const w = img.width * scale;
+                const h = img.height * scale;
+                ctx.drawImage(img, x - w / 2, drawY - h / 2, w, h);
+                ctx.restore();
+
+                // 金色外框
+                ctx.strokeStyle = '#fde68a';
+                ctx.lineWidth = 3;
+                ctx.shadowColor = '#f59e0b';
+                ctx.shadowBlur = 12;
+                ctx.beginPath();
+                ctx.arc(x, drawY, r, 0, Math.PI * 2);
+                ctx.stroke();
+            } else {
+                // 尚未上傳照片時的可愛預設小魔法師向量圖
+                const r = size * 0.36;
+                // 魔法袍
+                ctx.fillStyle = '#1e293b';
+                ctx.beginPath();
+                ctx.moveTo(x - r * 0.85, drawY + r * 0.95);
+                ctx.quadraticCurveTo(x, drawY - r * 0.1, x + r * 0.85, drawY + r * 0.95);
+                ctx.closePath();
+                ctx.fill();
+                // 圍巾
+                ctx.fillStyle = '#b91c1c';
+                ctx.fillRect(x - r * 0.45, drawY + r * 0.15, r * 0.9, r * 0.22);
+                ctx.fillStyle = '#f59e0b';
+                ctx.fillRect(x - r * 0.2, drawY + r * 0.15, r * 0.18, r * 0.22);
+                ctx.fillRect(x + r * 0.15, drawY + r * 0.15, r * 0.18, r * 0.22);
+                // 臉部
+                ctx.fillStyle = '#fde68a';
+                ctx.beginPath();
+                ctx.arc(x, drawY - r * 0.15, r * 0.48, 0, Math.PI * 2);
+                ctx.fill();
+                // 眼睛
+                ctx.fillStyle = '#0f172a';
+                ctx.beginPath();
+                ctx.arc(x - r * 0.17, drawY - r * 0.18, r * 0.07, 0, Math.PI * 2);
+                ctx.arc(x + r * 0.17, drawY - r * 0.18, r * 0.07, 0, Math.PI * 2);
+                ctx.fill();
+                // 魔法帽
+                ctx.fillStyle = '#312e81';
+                ctx.beginPath();
+                ctx.moveTo(x - r * 0.72, drawY - r * 0.45);
+                ctx.lineTo(x + r * 0.72, drawY - r * 0.45);
+                ctx.lineTo(x + r * 0.05, drawY - r * 1.25);
+                ctx.closePath();
+                ctx.fill();
+                ctx.strokeStyle = '#fbbf24';
+                ctx.lineWidth = 2.5;
+                ctx.beginPath();
+                ctx.moveTo(x - r * 0.55, drawY - r * 0.48);
+                ctx.lineTo(x + r * 0.55, drawY - r * 0.48);
+                ctx.stroke();
+                // 魔杖星光
+                ctx.strokeStyle = '#92400e';
+                ctx.lineWidth = 3;
+                ctx.beginPath();
+                ctx.moveTo(x + r * 0.45, drawY + r * 0.35);
+                ctx.lineTo(x + r * 0.85, drawY - r * 0.25);
+                ctx.stroke();
+                ctx.fillStyle = '#fef08a';
+                ctx.beginPath();
+                ctx.arc(x + r * 0.88, drawY - r * 0.28, r * 0.14, 0, Math.PI * 2);
+                ctx.fill();
+            }
+            ctx.restore();
+        }
+
+        /**
+         * 渲染開始畫面中的主角預覽圓框
+         */
+        function renderStartPreview() {
+            const pCanvas = document.getElementById('previewCanvas');
+            if (!pCanvas) return;
+            const pCtx = pCanvas.getContext('2d');
+            pCtx.clearRect(0, 0, pCanvas.width, pCanvas.height);
+            drawWizardSprite(pCtx, pCanvas.width / 2, pCanvas.height / 2 + 4, pCanvas.width * 0.82, performance.now(), 0.2);
+        }
+
+        // =========================================================================
+        // 3. 遊戲核心狀態與畫布初始化
+        // =========================================================================
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+
+        const BEST_SCORE_KEY = 'young_wizard_best_score_v1';
+        let width = window.innerWidth;
+        let height = window.innerHeight;
+        let dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+        const state = {
+            status: 'start', // 'start' | 'playing' | 'paused' | 'gameover'
+            score: 0,
+            bestScore: 0,
+            level: 1,
+            combo: 0,
+            comboTimer: 0,
+            hp: 3,
+            maxHp: 3,
+            autoCast: true,
+            powerupTimer: 0,
+            powerupDuration: 6000,
+            screenShake: 0,
+            lastTime: 0,
+            spawnTimer: 0,
+            starTimer: 0,
+            owlTimer: 9000,
+            potionTimer: 16000
+        };
+
+        const player = {
+            x: 0,
+            y: 0,
+            targetX: 0,
+            size: 112,
+            speed: 520,
+            shootCooldown: 0,
+            invincibleTimer: 0,
+            castGlow: 0
+        };
+
+        const keys = { left: false, right: false, space: false };
+        let pointerActive = false;
+
+        let bgStars = [];
+        let bullets = [];
+        let enemies = [];
+        let items = [];
+        let particles = [];
+        let floatingTexts = [];
+
+        // 讀取最高分
+        try {
+            const savedBest = parseInt(localStorage.getItem(BEST_SCORE_KEY) || '0', 10);
+            if (!isNaN(savedBest)) state.bestScore = savedBest;
+        } catch (e) {
+            state.bestScore = 0;
+        }
+
+        // DOM 元素參考
+        const dom = {
+            hud: document.getElementById('hud'),
+            startScreen: document.getElementById('startScreen'),
+            pauseScreen: document.getElementById('pauseScreen'),
+            gameOverScreen: document.getElementById('gameOverScreen'),
+            scoreDisplay: document.getElementById('scoreDisplay'),
+            bestScoreDisplay: document.getElementById('bestScoreDisplay'),
+            levelDisplay: document.getElementById('levelDisplay'),
+            comboBadge: document.getElementById('comboBadge'),
+            comboDisplay: document.getElementById('comboDisplay'),
+            heartsDisplay: document.getElementById('heartsDisplay'),
+            autoCastBtn: document.getElementById('autoCastBtn'),
+            autoCastStatus: document.getElementById('autoCastStatus'),
+            muteBtn: document.getElementById('muteBtn'),
+            hudUploadBtn: document.getElementById('hudUploadBtn'),
+            pauseBtn: document.getElementById('pauseBtn'),
+            powerupBarContainer: document.getElementById('powerupBarContainer'),
+            powerupBarFill: document.getElementById('powerupBarFill'),
+            finalScoreDisplay: document.getElementById('finalScoreDisplay'),
+            finalBestDisplay: document.getElementById('finalBestDisplay'),
+            newRecordBadge: document.getElementById('newRecordBadge'),
+            gameOverQuote: document.getElementById('gameOverQuote'),
+            heroPhotoInput: document.getElementById('heroPhotoInput'),
+            uploadHeroBtn: document.getElementById('uploadHeroBtn'),
+            previewAvatarWrap: document.getElementById('previewAvatarWrap'),
+            startBtn: document.getElementById('startBtn'),
+            resumeBtn: document.getElementById('resumeBtn'),
+            restartFromPauseBtn: document.getElementById('restartFromPauseBtn'),
+            restartBtn: document.getElementById('restartBtn')
+        };
+
+        function initBgStars() {
+            bgStars = [];
+            const count = Math.min(110, Math.floor((width * height) / 9000));
+            for (let i = 0; i < count; i++) {
+                bgStars.push({
+                    x: Math.random() * width,
+                    y: Math.random() * height * 0.85,
+                    r: Math.random() * 1.8 + 0.5,
+                    phase: Math.random() * Math.PI * 2,
+                    speed: Math.random() * 0.003 + 0.001
+                });
+            }
+        }
+
+        function resizeCanvas() {
+            width = window.innerWidth;
+            height = window.innerHeight;
+            dpr = Math.min(window.devicePixelRatio || 1, 2);
+            canvas.width = Math.floor(width * dpr);
+            canvas.height = Math.floor(height * dpr);
+            ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+            player.size = Math.max(92, Math.min(132, Math.min(width, height) * 0.17));
+            player.y = height - player.size * 0.62 - 14;
+            if (player.x === 0) {
+                player.x = width / 2;
+                player.targetX = width / 2;
+            } else {
+                player.x = Math.max(player.size * 0.45, Math.min(width - player.size * 0.45, player.x));
+                player.targetX = Math.max(player.size * 0.45, Math.min(width - player.size * 0.45, player.targetX));
+            }
+            initBgStars();
+        }
+
+        // =========================================================================
+        // 4. HUD 更新與遊戲流程控制
+        // =========================================================================
+        function updateHUD() {
+            dom.scoreDisplay.textContent = state.score;
+            dom.bestScoreDisplay.textContent = state.bestScore;
+            dom.levelDisplay.textContent = `Lv.${state.level}`;
+
+            if (state.combo >= 2) {
+                dom.comboBadge.classList.remove('hidden');
+                dom.comboBadge.classList.add('flex');
+                dom.comboDisplay.textContent = `x${state.combo}`;
+            } else {
+                dom.comboBadge.classList.add('hidden');
+                dom.comboBadge.classList.remove('flex');
+            }
+
+            let heartsHtml = '';
+            for (let i = 0; i < state.maxHp; i++) {
+                heartsHtml += i < state.hp ? '<span>❤️</span>' : '<span class="opacity-25">🖤</span>';
+            }
+            dom.heartsDisplay.innerHTML = heartsHtml;
+
+            if (state.powerupTimer > 0) {
+                dom.powerupBarContainer.classList.remove('hidden');
+                const pct = Math.max(0, Math.min(100, (state.powerupTimer / state.powerupDuration) * 100));
+                dom.powerupBarFill.style.width = `${pct}%`;
+            } else {
+                dom.powerupBarContainer.classList.add('hidden');
+            }
+        }
+
+        function resetGame() {
+            state.score = 0;
+            state.level = 1;
+            state.combo = 0;
+            state.comboTimer = 0;
+            state.hp = state.maxHp;
+            state.powerupTimer = 0;
+            state.screenShake = 0;
+            state.spawnTimer = 600;
+            state.starTimer = 1000;
+            state.owlTimer = 11000;
+            state.potionTimer = 18000;
+
+            player.x = width / 2;
+            player.targetX = width / 2;
+            player.shootCooldown = 0;
+            player.invincibleTimer = 0;
+            player.castGlow = 0;
+
+            bullets = [];
+            enemies = [];
+            items = [];
+            particles = [];
+            floatingTexts = [];
+
+            updateHUD();
+        }
+
+        function startGame() {
+            audio.init();
+            resetGame();
+            state.status = 'playing';
+            state.lastTime = performance.now();
+            dom.startScreen.classList.add('hidden');
+            dom.pauseScreen.classList.add('hidden');
+            dom.gameOverScreen.classList.add('hidden');
+            dom.hud.classList.remove('hidden');
+        }
+
+        function togglePause() {
+            if (state.status === 'playing') {
+                state.status = 'paused';
+                dom.pauseScreen.classList.remove('hidden');
+            } else if (state.status === 'paused') {
+                state.status = 'playing';
+                state.lastTime = performance.now();
+                dom.pauseScreen.classList.add('hidden');
+            }
+        }
+
+        function triggerGameOver() {
+            state.status = 'gameover';
+            let isNewRecord = false;
+            if (state.score > state.bestScore) {
+                state.bestScore = state.score;
+                isNewRecord = true;
+                try {
+                    localStorage.setItem(BEST_SCORE_KEY, String(state.bestScore));
+                } catch (e) {}
+            }
+
+            dom.finalScoreDisplay.textContent = state.score;
+            dom.finalBestDisplay.textContent = state.bestScore;
+            if (isNewRecord && state.score > 0) {
+                dom.newRecordBadge.classList.remove('hidden');
+            } else {
+                dom.newRecordBadge.classList.add('hidden');
+            }
+
+            const quotes = [
+                '小小魔法師表現得太棒了！',
+                '星光咒語照亮了整個魔法學院！',
+                '連貓頭鷹都為你的魔法喝采！',
+                '再試一次，成為最強大魔導師！'
+            ];
+            dom.gameOverQuote.textContent = quotes[Math.min(quotes.length - 1, Math.floor(state.score / 250))];
+            dom.gameOverScreen.classList.remove('hidden');
+            updateHUD();
+        }
+
+        // =========================================================================
+        // 5. 特效、施法與生成邏輯
+        // =========================================================================
+        function addParticles(x, y, color, count = 12, speed = 160) {
+            for (let i = 0; i < count; i++) {
+                const angle = Math.random() * Math.PI * 2;
+                const spd = (0.3 + Math.random() * 0.7) * speed;
+                particles.push({
+                    x,
+                    y,
+                    vx: Math.cos(angle) * spd,
+                    vy: Math.sin(angle) * spd,
+                    r: Math.random() * 3.5 + 1.5,
+                    alpha: 1,
+                    decay: 0.9 + Math.random() * 1.1,
+                    color
+                });
+            }
+        }
+
+        function addFloatingText(x, y, text, color = '#fde68a', size = 20) {
+            floatingTexts.push({
+                x,
+                y,
+                text,
+                color,
+                size,
+                alpha: 1,
+                vy: -55
+            });
+        }
+
+        function castSpell() {
+            if (player.shootCooldown > 0) return;
+            const isTriple = state.powerupTimer > 0;
+            player.shootCooldown = isTriple ? 170 : 280;
+            player.castGlow = 1;
+
+            const originY = player.y - player.size * 0.35;
+            if (isTriple) {
+                const angles = [-0.22, 0, 0.22];
+                angles.forEach((ang) => {
+                    bullets.push({
+                        x: player.x,
+                        y: originY,
+                        vx: Math.sin(ang) * 620,
+                        vy: -Math.cos(ang) * 620,
+                        r: 8,
+                        color: '#fef08a'
+                    });
+                });
+            } else {
+                bullets.push({
+                    x: player.x,
+                    y: originY,
+                    vx: 0,
+                    vy: -600,
+                    r: 7,
+                    color: '#fde047'
+                });
+            }
+            addParticles(player.x, originY, '#fef08a', 5, 90);
+            audio.playShoot(isTriple);
+        }
+
+        function spawnEnemy() {
+            const margin = 42;
+            const type = Math.random() < 0.6 ? 'ghost' : 'cloud';
+            const speedBase = 115 + state.level * 18;
+            enemies.push({
+                type,
+                x: margin + Math.random() * Math.max(40, width - margin * 2),
+                y: -40,
+                r: type === 'ghost' ? 26 : 30,
+                vy: speedBase + Math.random() * 55,
+                vx: (Math.random() - 0.5) * (40 + state.level * 10),
+                wobblePhase: Math.random() * Math.PI * 2,
+                hp: type === 'cloud' && state.level >= 3 ? 2 : 1
+            });
+        }
+
+        function spawnStar() {
+            const margin = 36;
+            items.push({
+                type: 'star',
+                x: margin + Math.random() * Math.max(40, width - margin * 2),
+                y: -30,
+                r: 20,
+                vy: 130 + Math.random() * 50,
+                vx: 0,
+                rot: Math.random() * Math.PI * 2
+            });
+        }
+
+        function spawnOwl() {
+            const fromLeft = Math.random() < 0.5;
+            items.push({
+                type: 'owl',
+                x: fromLeft ? -40 : width + 40,
+                y: height * (0.18 + Math.random() * 0.28),
+                r: 28,
+                vx: (fromLeft ? 1 : -1) * (150 + state.level * 12),
+                vy: 30,
+                phase: 0
+            });
+        }
+
+        function spawnPotion() {
+            const margin = 40;
+            items.push({
+                type: 'potion',
+                x: margin + Math.random() * Math.max(40, width - margin * 2),
+                y: -30,
+                r: 22,
+                vx: 0,
+                vy: 135,
+                phase: 0
+            });
+        }
+
+        function addScore(points, x, y, label = null) {
+            const multiplier = state.combo >= 3 ? 2 : 1;
+            const gained = points * multiplier;
+            state.score += gained;
+            const newLevel = Math.floor(state.score / 300) + 1;
+            if (newLevel > state.level) {
+                state.level = newLevel;
+                addFloatingText(width / 2, height * 0.35, `✨ 升級 Lv.${state.level}！`, '#38bdf8', 28);
+            }
+            addFloatingText(x, y, label || `+${gained}`, multiplier > 1 ? '#facc15' : '#fde68a', multiplier > 1 ? 22 : 18);
+            updateHUD();
+        }
+
+        function collectItem(item) {
+            if (item.type === 'star') {
+                state.combo += 1;
+                state.comboTimer = 3500;
+                addScore(10, item.x, item.y);
+                addParticles(item.x, item.y, '#fde047', 14, 150);
+                audio.playStar(state.combo);
+            } else if (item.type === 'owl') {
+                state.powerupTimer = state.powerupDuration;
+                addScore(50, item.x, item.y, '🦉 星光連發 +50');
+                addParticles(item.x, item.y, '#fbbf24', 24, 210);
+                audio.playPowerUp();
+            } else if (item.type === 'potion') {
+                if (state.hp < state.maxHp) {
+                    state.hp += 1;
+                    addFloatingText(item.x, item.y, '❤️ 生命 +1', '#fb7185', 22);
+                } else {
+                    addScore(30, item.x, item.y, '🧪 魔力滿點 +30');
+                }
+                addParticles(item.x, item.y, '#fb7185', 18, 170);
+                audio.playHeal();
+            }
+            updateHUD();
+        }
+
+        function damagePlayer() {
+            if (player.invincibleTimer > 0) return;
+            state.hp -= 1;
+            state.combo = 0;
+            state.comboTimer = 0;
+            state.screenShake = 14;
+            player.invincibleTimer = 1500;
+            addParticles(player.x, player.y, '#f87171', 22, 200);
+            addFloatingText(player.x, player.y - 40, '哎呀！', '#fca5a5', 24);
+            audio.playHurt();
+            updateHUD();
+
+            if (state.hp <= 0) {
+                triggerGameOver();
+            }
+        }
+
+        // =========================================================================
+        // 6. 遊戲更新與繪製主迴圈
+        // =========================================================================
+        function update(dt) {
+            const sec = dt / 1000;
+
+            // 鍵盤移動
+            const moveDir = (keys.right ? 1 : 0) - (keys.left ? 1 : 0);
+            if (moveDir !== 0) {
+                player.targetX = player.x + moveDir * player.speed * sec;
+            }
+            const minX = player.size * 0.42;
+            const maxX = width - player.size * 0.42;
+            player.targetX = Math.max(minX, Math.min(maxX, player.targetX));
+            player.x += (player.targetX - player.x) * Math.min(1, sec * 16);
+
+            // 冷卻與狀態計時
+            if (player.shootCooldown > 0) player.shootCooldown -= dt;
+            if (player.invincibleTimer > 0) player.invincibleTimer -= dt;
+            if (player.castGlow > 0) player.castGlow = Math.max(0, player.castGlow - sec * 3.5);
+            if (state.screenShake > 0) state.screenShake = Math.max(0, state.screenShake - sec * 40);
+
+            if (state.comboTimer > 0) {
+                state.comboTimer -= dt;
+                if (state.comboTimer <= 0) {
+                    state.combo = 0;
+                    updateHUD();
+                }
+            }
+
+            if (state.powerupTimer > 0) {
+                state.powerupTimer = Math.max(0, state.powerupTimer - dt);
+                updateHUD();
+            }
+
+            // 自動施法或空白鍵施法
+            if (state.autoCast || keys.space) {
+                castSpell();
+            }
+
+            // 生成敵人與道具
+            state.spawnTimer -= dt;
+            if (state.spawnTimer <= 0) {
+                spawnEnemy();
+                const baseInterval = Math.max(460, 1280 - state.level * 95);
+                state.spawnTimer = baseInterval * (0.75 + Math.random() * 0.5);
+            }
+
+            state.starTimer -= dt;
+            if (state.starTimer <= 0) {
+                spawnStar();
+                state.starTimer = 1500 + Math.random() * 1100;
+            }
+
+            state.owlTimer -= dt;
+            if (state.owlTimer <= 0) {
+                spawnOwl();
+                state.owlTimer = 13000 + Math.random() * 6000;
+            }
+
+            state.potionTimer -= dt;
+            if (state.potionTimer <= 0) {
+                if (state.hp < state.maxHp || Math.random() < 0.35) {
+                    spawnPotion();
+                }
+                state.potionTimer = 17000 + Math.random() * 8000;
+            }
+
+            // 更新星光咒語子彈
+            for (let i = bullets.length - 1; i >= 0; i--) {
+                const b = bullets[i];
+                b.x += b.vx * sec;
+                b.y += b.vy * sec;
+                if (Math.random() < 0.45) {
+                    particles.push({
+                        x: b.x + (Math.random() - 0.5) * 6,
+                        y: b.y + 6,
+                        vx: (Math.random() - 0.5) * 20,
+                        vy: 30,
+                        r: 2.2,
+                        alpha: 0.75,
+                        decay: 2.5,
+                        color: '#fde68a'
+                    });
+                }
+                if (b.y < -30 || b.x < -30 || b.x > width + 30) {
+                    bullets.splice(i, 1);
+                }
+            }
+
+            // 更新敵人與碰撞檢測
+            const playerHitR = player.size * 0.32;
+            for (let i = enemies.length - 1; i >= 0; i--) {
+                const e = enemies[i];
+                e.wobblePhase += sec * 4;
+                e.x += (e.vx + Math.sin(e.wobblePhase) * 35) * sec;
+                e.y += e.vy * sec;
+
+                if (e.x < e.r && e.vx < 0) e.vx *= -1;
+                if (e.x > width - e.r && e.vx > 0) e.vx *= -1;
+
+                // 子彈命中敵人
+                let destroyed = false;
+                for (let j = bullets.length - 1; j >= 0; j--) {
+                    const b = bullets[j];
+                    const dx = e.x - b.x;
+                    const dy = e.y - b.y;
+                    if (dx * dx + dy * dy < (e.r + b.r) * (e.r + b.r)) {
+                        bullets.splice(j, 1);
+                        e.hp -= 1;
+                        if (e.hp <= 0) {
+                            addScore(20, e.x, e.y);
+                            addParticles(e.x, e.y, e.type === 'ghost' ? '#c4b5fd' : '#94a3b8', 16, 175);
+                            audio.playPoof();
+                            enemies.splice(i, 1);
+                            destroyed = true;
+                        } else {
+                            addParticles(b.x, b.y, '#fef08a', 6, 100);
+                        }
+                        break;
+                    }
+                }
+                if (destroyed) continue;
+
+                // 敵人撞到主角
+                const pdx = e.x - player.x;
+                const pdy = e.y - player.y;
+                if (pdx * pdx + pdy * pdy < (e.r + playerHitR) * (e.r + playerHitR)) {
+                    enemies.splice(i, 1);
+                    damagePlayer();
+                    continue;
+                }
+
+                if (e.y > height + 60) {
+                    enemies.splice(i, 1);
+                }
+            }
+
+            // 更新道具（金星、貓頭鷹、愛心藥水）
+            for (let i = items.length - 1; i >= 0; i--) {
+                const it = items[i];
+                it.x += it.vx * sec;
+                it.y += it.vy * sec;
+                if (it.type === 'star') it.rot += sec * 3;
+                if (it.type === 'owl') {
+                    it.phase += sec * 6;
+                    it.y += Math.sin(it.phase) * 35 * sec;
+                }
+
+                // 子彈可擊中金星與貓頭鷹直接收集
+                let collected = false;
+                if (it.type === 'star' || it.type === 'owl') {
+                    for (let j = bullets.length - 1; j >= 0; j--) {
+                        const b = bullets[j];
+                        const dx = it.x - b.x;
+                        const dy = it.y - b.y;
+                        if (dx * dx + dy * dy < (it.r + b.r + 4) * (it.r + b.r + 4)) {
+                            bullets.splice(j, 1);
+                            collectItem(it);
+                            items.splice(i, 1);
+                            collected = true;
+                            break;
+                        }
+                    }
+                }
+                if (collected) continue;
+
+                // 主角接住道具
+                const pdx = it.x - player.x;
+                const pdy = it.y - player.y;
+                if (pdx * pdx + pdy * pdy < (it.r + player.size * 0.42) * (it.r + player.size * 0.42)) {
+                    collectItem(it);
+                    items.splice(i, 1);
+                    continue;
+                }
+
+                if (it.y > height + 60 || it.x < -80 || it.x > width + 80) {
+                    items.splice(i, 1);
+                }
+            }
+
+            // 更新粒子
+            for (let i = particles.length - 1; i >= 0; i--) {
+                const p = particles[i];
+                p.x += p.vx * sec;
+                p.y += p.vy * sec;
+                p.alpha -= p.decay * sec;
+                if (p.alpha <= 0) particles.splice(i, 1);
+            }
+
+            // 更新漂浮得分文字
+            for (let i = floatingTexts.length - 1; i >= 0; i--) {
+                const ft = floatingTexts[i];
+                ft.y += ft.vy * sec;
+                ft.alpha -= sec * 1.15;
+                if (ft.alpha <= 0) floatingTexts.splice(i, 1);
+            }
+        }
+
+        function drawBackground(time) {
+            // 夜空漸層
+            const skyGrad = ctx.createLinearGradient(0, 0, 0, height);
+            skyGrad.addColorStop(0, '#050816');
+            skyGrad.addColorStop(0.55, '#0f172a');
+            skyGrad.addColorStop(1, '#1e1b4b');
+            ctx.fillStyle = skyGrad;
+            ctx.fillRect(0, 0, width, height);
+
+            // 滿月
+            const moonX = width * 0.82;
+            const moonY = height * 0.16;
+            const moonR = Math.min(width, height) * 0.065;
+            const moonGlow = ctx.createRadialGradient(moonX, moonY, moonR * 0.4, moonX, moonY, moonR * 3);
+            moonGlow.addColorStop(0, 'rgba(254, 249, 195, 0.35)');
+            moonGlow.addColorStop(1, 'rgba(254, 249, 195, 0)');
+            ctx.fillStyle = moonGlow;
+            ctx.beginPath();
+            ctx.arc(moonX, moonY, moonR * 3, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.fillStyle = '#fef9c3';
+            ctx.beginPath();
+            ctx.arc(moonX, moonY, moonR, 0, Math.PI * 2);
+            ctx.fill();
+
+            // 閃爍星空
+            for (const s of bgStars) {
+                const alpha = 0.35 + 0.65 * Math.abs(Math.sin(time * s.speed + s.phase));
+                ctx.fillStyle = `rgba(254, 243, 199, ${alpha})`;
+                ctx.beginPath();
+                ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+                ctx.fill();
+            }
+
+            // 遠景魔法城堡剪影
+            ctx.fillStyle = '#090d1e';
+            const baseH = height * 0.88;
+            ctx.beginPath();
+            ctx.moveTo(0, height);
+            ctx.lineTo(0, baseH);
+            ctx.lineTo(width * 0.12, baseH - 45);
+            ctx.lineTo(width * 0.16, baseH - 110);
+            ctx.lineTo(width * 0.2, baseH - 45);
+            ctx.lineTo(width * 0.32, baseH - 25);
+            ctx.lineTo(width * 0.46, baseH - 80);
+            ctx.lineTo(width * 0.5, baseH - 150);
+            ctx.lineTo(width * 0.54, baseH - 80);
+            ctx.lineTo(width * 0.7, baseH - 35);
+            ctx.lineTo(width * 0.82, baseH - 95);
+            ctx.lineTo(width * 0.87, baseH - 40);
+            ctx.lineTo(width, baseH - 15);
+            ctx.lineTo(width, height);
+            ctx.closePath();
+            ctx.fill();
+        }
+
+        function drawStarShape(x, y, spikes, outerR, innerR, rot) {
+            ctx.save();
+            ctx.translate(x, y);
+            ctx.rotate(rot);
+            ctx.beginPath();
+            for (let i = 0; i < spikes * 2; i++) {
+                const r = i % 2 === 0 ? outerR : innerR;
+                const angle = (i * Math.PI) / spikes;
+                if (i === 0) ctx.moveTo(Math.cos(angle) * r, Math.sin(angle) * r);
+                else ctx.lineTo(Math.cos(angle) * r, Math.sin(angle) * r);
+            }
+            ctx.closePath();
+            ctx.fillStyle = '#fde047';
+            ctx.shadowColor = '#f59e0b';
+            ctx.shadowBlur = 14;
+            ctx.fill();
+            ctx.restore();
+        }
+
+        function drawEntities(time) {
+            // 繪製星光咒語
+            for (const b of bullets) {
+                ctx.save();
+                ctx.shadowColor = '#f59e0b';
+                ctx.shadowBlur = 14;
+                ctx.fillStyle = b.color;
+                ctx.beginPath();
+                ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.fillStyle = '#ffffff';
+                ctx.beginPath();
+                ctx.arc(b.x, b.y, b.r * 0.45, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.restore();
+            }
+
+            // 繪製敵人
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            for (const e of enemies) {
+                ctx.save();
+                ctx.translate(e.x, e.y);
+                ctx.font = `${Math.round(e.r * 1.8)}px sans-serif`;
+                ctx.shadowColor = e.type === 'ghost' ? 'rgba(167, 139, 250, 0.8)' : 'rgba(148, 163, 184, 0.7)';
+                ctx.shadowBlur = 12;
+                ctx.fillText(e.type === 'ghost' ? '👻' : '⛈️', 0, 0);
+                ctx.restore();
+            }
+
+            // 繪製道具
+            for (const it of items) {
+                if (it.type === 'star') {
+                    drawStarShape(it.x, it.y, 5, it.r, it.r * 0.46, it.rot);
+                } else if (it.type === 'owl') {
+                    ctx.save();
+                    ctx.translate(it.x, it.y);
+                    ctx.font = '42px sans-serif';
+                    ctx.shadowColor = 'rgba(251, 191, 36, 0.85)';
+                    ctx.shadowBlur = 16;
+                    ctx.fillText('🦉', 0, 0);
+                    ctx.restore();
+                } else if (it.type === 'potion') {
+                    ctx.save();
+                    ctx.translate(it.x, it.y);
+                    ctx.font = '34px sans-serif';
+                    ctx.shadowColor = 'rgba(251, 113, 133, 0.85)';
+                    ctx.shadowBlur = 14;
+                    ctx.fillText('🧪', 0, 0);
+                    ctx.restore();
+                }
+            }
+
+            // 繪製主角（受傷無敵時閃爍）
+            if (player.invincibleTimer <= 0 || Math.floor(time / 90) % 2 === 0) {
+                drawWizardSprite(ctx, player.x, player.y, player.size, time, player.castGlow);
+            }
+
+            // 繪製魔法粒子
+            for (const p of particles) {
+                ctx.save();
+                ctx.globalAlpha = Math.max(0, p.alpha);
+                ctx.fillStyle = p.color;
+                ctx.beginPath();
+                ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.restore();
+            }
+
+            // 繪製漂浮得分文字
+            for (const ft of floatingTexts) {
+                ctx.save();
+                ctx.globalAlpha = Math.max(0, ft.alpha);
+                ctx.font = `900 ${ft.size}px 'Noto Sans TC', sans-serif`;
+                ctx.textAlign = 'center';
+                ctx.fillStyle = ft.color;
+                ctx.shadowColor = 'rgba(0, 0, 0, 0.85)';
+                ctx.shadowBlur = 6;
+                ctx.fillText(ft.text, ft.x, ft.y);
+                ctx.restore();
+            }
+        }
+
+        function gameLoop(time) {
+            if (!state.lastTime) state.lastTime = time;
+            const dt = Math.min(50, time - state.lastTime);
+            state.lastTime = time;
+
+            ctx.save();
+            if (state.screenShake > 0 && state.status === 'playing') {
+                const sx = (Math.random() - 0.5) * state.screenShake;
+                const sy = (Math.random() - 0.5) * state.screenShake;
+                ctx.translate(sx, sy);
+            }
+
+            drawBackground(time);
+
+            if (state.status === 'playing') {
+                update(dt);
+                drawEntities(time);
+            } else if (state.status === 'paused' || state.status === 'gameover') {
+                drawEntities(time);
+            } else if (state.status === 'start') {
+                renderStartPreview();
+            }
+
+            ctx.restore();
+            requestAnimationFrame(gameLoop);
+        }
+
+        // =========================================================================
+        // 7. 事件監聽（滑鼠、觸控、鍵盤、按鈕、照片上傳與拖曳）
+        // =========================================================================
+        function setupEventListeners() {
+            window.addEventListener('resize', resizeCanvas);
+
+            // 鍵盤操作
+            window.addEventListener('keydown', (e) => {
+                if (e.code === 'ArrowLeft' || e.code === 'KeyA') keys.left = true;
+                if (e.code === 'ArrowRight' || e.code === 'KeyD') keys.right = true;
+                if (e.code === 'Space') {
+                    keys.space = true;
+                    if (state.status === 'playing') {
+                        e.preventDefault();
+                        castSpell();
+                    }
+                }
+                if (e.code === 'Escape' || e.code === 'KeyP') {
+                    if (state.status === 'playing' || state.status === 'paused') {
+                        togglePause();
+                    }
+                }
+            });
+
+            window.addEventListener('keyup', (e) => {
+                if (e.code === 'ArrowLeft' || e.code === 'KeyA') keys.left = false;
+                if (e.code === 'ArrowRight' || e.code === 'KeyD') keys.right = false;
+                if (e.code === 'Space') keys.space = false;
+            });
+
+            // 滑鼠移動與點擊施法
+            canvas.addEventListener('mousemove', (e) => {
+                if (state.status === 'playing') {
+                    player.targetX = e.clientX;
+                }
+            });
+
+            canvas.addEventListener('mousedown', (e) => {
+                if (state.status === 'playing') {
+                    audio.init();
+                    player.targetX = e.clientX;
+                    castSpell();
+                }
+            });
+
+            // 手機觸控拖曳與點擊
+            canvas.addEventListener('touchstart', (e) => {
+                if (state.status === 'playing' && e.touches.length > 0) {
+                    audio.init();
+                    pointerActive = true;
+                    player.targetX = e.touches[0].clientX;
+                    castSpell();
+                }
+            }, { passive: true });
+
+            canvas.addEventListener('touchmove', (e) => {
+                if (state.status === 'playing' && pointerActive && e.touches.length > 0) {
+                    player.targetX = e.touches[0].clientX;
+                }
+            }, { passive: true });
+
+            canvas.addEventListener('touchend', () => {
+                pointerActive = false;
+            });
+
+            // HUD 與畫面按鈕
+            dom.startBtn.addEventListener('click', startGame);
+            dom.restartBtn.addEventListener('click', startGame);
+            dom.restartFromPauseBtn.addEventListener('click', startGame);
+            dom.resumeBtn.addEventListener('click', togglePause);
+            dom.pauseBtn.addEventListener('click', togglePause);
+
+            dom.autoCastBtn.addEventListener('click', () => {
+                state.autoCast = !state.autoCast;
+                dom.autoCastStatus.textContent = state.autoCast ? '開' : '關';
+                dom.autoCastBtn.classList.toggle('active', state.autoCast);
+            });
+
+            dom.muteBtn.addEventListener('click', () => {
+                audio.init();
+                const muted = audio.toggleMute();
+                dom.muteBtn.textContent = muted ? '🔇' : '🔊';
+            });
+
+            // 照片選取與更換
+            const triggerPhotoSelect = () => dom.heroPhotoInput.click();
+            dom.uploadHeroBtn.addEventListener('click', triggerPhotoSelect);
+            dom.previewAvatarWrap.addEventListener('click', triggerPhotoSelect);
+            dom.hudUploadBtn.addEventListener('click', triggerPhotoSelect);
+
+            dom.heroPhotoInput.addEventListener('change', (e) => {
+                const file = e.target.files && e.target.files[0];
+                if (file) handleHeroFile(file);
+                e.target.value = '';
+            });
+
+            // 全畫面支援拖曳照片直接套用
+            window.addEventListener('dragover', (e) => {
+                e.preventDefault();
+            });
+            window.addEventListener('drop', (e) => {
+                e.preventDefault();
+                const file = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+                if (file && file.type.startsWith('image/')) {
+                    handleHeroFile(file);
+                }
+            });
+        }
+
+        // 啟動遊戲
+        window.onload = function () {
+            resizeCanvas();
+            setupEventListeners();
+            updateHUD();
+            loadWizardAsset();
+            requestAnimationFrame(gameLoop);
+        };
+    </script>
+</body>
+</html>
